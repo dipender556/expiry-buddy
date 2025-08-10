@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Expiry Buddy — working prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#fffaf0; --bg2:#f0fdf4; --card:#ffffff;
+    --accent:#f97316; --accent2:#06b6d4; --muted:#6b7280;
+    font-family:'Poppins',system-ui,-apple-system,Segoe UI,Roboto,Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:#0b1220}
+  .wrap{max-width:980px;margin:26px auto;padding:18px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.9),rgba(255,255,255,0.95));box-shadow:0 8px 40px rgba(10,10,20,0.06)}
+  header{display:flex;align-items:center;gap:12px}
+  .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px}
+  h1{margin:0;font-size:20px}
+  p.lead{margin:4px 0 0 0;color:var(--muted);font-size:13px}
+  .topbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .btn{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;padding:8px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+  .btn.alt{background:transparent;border:1px solid rgba(0,0,0,0.06);color:var(--muted)}
+  .grid{display:grid;grid-template-columns:360px 1fr;gap:16px;margin-top:16px}
+  @media(max-width:920px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);padding:12px;border-radius:10px;box-shadow:0 6px 20px rgba(8,8,12,0.04)}
+  label{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+  input,select,textarea{width:100%;padding:8px;border:1px solid rgba(0,0,0,0.06);border-radius:8px;margin-top:6px;font-size:14px}
+  .small{font-size:13px;color:var(--muted)}
+  .list{margin-top:12px;display:grid;gap:8px}
+  .item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.03);background:linear-gradient(180deg,#fff,#fbfbff);cursor:pointer}
+  .item .left{display:flex;gap:10px;align-items:center}
+  .pill{font-weight:700;padding:6px 8px;border-radius:999px;font-size:13px;color:#fff}
+  .green{background:#10b981} .yellow{background:#f59e0b} .red{background:#ef4444}
+  .mutedRow{color:var(--muted);font-size:13px}
+  .controlsRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  .search{flex:1}
+  .smallAction{background:transparent;border:1px solid rgba(0,0,0,0.06);padding:6px 8px;border-radius:8px;cursor:pointer}
+  footer{margin-top:12px;color:var(--muted);text-align:center;font-size:13px}
+  video{width:100%;height:160px;border-radius:8px;background:#000;object-fit:cover}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">EB</div>
+    <div>
+      <h1>Expiry Buddy</h1>
+      <p class="lead">Track expiry dates — notifications, backup & barcode scan</p>
+    </div>
+  </header>
+
+  <div class="topbar">
+    <button id="btnAdd" class="btn">+ Add Item</button>
+    <button id="btnScan" class="btn">📷 Scan Barcode</button>
+    <button id="btnExport" class="btn alt">Export</button>
+    <button id="btnImport" class="btn alt">Import</button>
+    <button id="btnNotify" class="btn alt">Enable Reminders</button>
+    <input id="search" class="search" placeholder="Search items or categories..." />
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card" id="formCard" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Add / Edit Item</div>
+          <div class="small">Name & expiry required</div>
+        </div>
+        <label>Name</label><input id="iname" placeholder="e.g., Milk / Paracetamol" />
+        <label>Category</label><input id="icat" placeholder="Grocery / Medicine / Cosmetic / Doc" />
+        <label>Quantity</label><input id="iqty" type="number" min="1" value="1" />
+        <label>Expiry date</label><input id="idate" type="date" />
+        <label>Barcode (optional)</label><input id="ibar" placeholder="Scan or type barcode" />
+        <label>Notes</label><textarea id="inote" rows="2" placeholder="Any note..."></textarea>
+        <div class="controlsRow">
+          <button id="saveItem" class="btn">Save</button>
+          <button id="cancelItem" class="btn alt">Cancel</button>
+          <button id="clearAll" class="btn alt" title="Clear EVERYTHING">Clear all</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Dashboard</div>
+          <div class="small">Auto-sorts by urgency</div>
+        </div>
+
+        <div style="margin-top:10px" class="controlsRow">
+          <select id="filterCat"><option value="">All categories</option></select>
+          <select id="sortBy"><option value="urgency">By urgency</option><option value="date">By date</option><option value="name">By name</option></select>
+          <button id="addQuick" class="smallAction">Quick add (30d)</button>
+        </div>
+
+        <div id="list" class="list" style="margin-top:10px">
+          <div class="small muted">No items yet — click “Add Item” or scan a barcode.</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Scanner & Selected</div>
+          <div class="small">Camera barcode scan (secure context)</div>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:220px">
+            <div id="scannerWrap" style="background:#111;border-radius:8px;height:160px;display:grid;place-items:center;color:#fff">
+              <div id="scannerText">Scanner idle</div>
+              <video id="scannerVideo" class="hidden" playsinline></video>
+            </div>
+          </div>
+          <div style="width:300px">
+            <div style="font-weight:700">Selected item</div>
+            <div id="selectedPreview" style="margin-top:8px" class="small muted">—</div>
+            <div style="margin-top:8px" class="controlsRow">
+              <button id="editSel" class="smallAction">Edit</button>
+              <button id="delSel" class="smallAction">Delete</button>
+              <button id="incQty" class="smallAction">+1</button>
+            </div>
+            <div style="margin-top:10px" class="small muted">If your browser doesn't support camera scan, use manual barcode field when adding item.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Backup & Import</div>
+          <div class="small">Export JSON or paste to import</div>
+        </div>
+        <div style="margin-top:8px">
+          <textarea id="importArea" placeholder="Paste backup JSON here" style="width:100%;height:90px"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Made with ♥ — open-source prototype. Camera & notifications need secure context (HTTPS / localhost).</footer>
+</div>
+
+<script>
+/* Working Expiry Buddy v1.0
+ - Save as expiry-buddy.html, open in Chrome/Edge.
+ - Camera scan requires HTTPS or localhost server.
+*/
+
+const LS_KEY='expiry_buddy_items_v1';
+let ITEMS = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+let selectedId = null;
+
+// DOM refs
+const btnAdd = document.getElementById('btnAdd');
+const formCard = document.getElementById('formCard');
+const iname = document.getElementById('iname');
+const icat = document.getElementById('icat');
+const iqty = document.getElementById('iqty');
+const idate = document.getElementById('idate');
+const ibar = document.getElementById('ibar');
+const inote = document.getElementById('inote');
+const saveItem = document.getElementById('saveItem');
+const cancelItem = document.getElementById('cancelItem');
+const clearAll = document.getElementById('clearAll');
+const list = document.getElementById('list');
+const filterCat = document.getElementById('filterCat');
+const sortBy = document.getElementById('sortBy');
+const search = document.getElementById('search');
+const btnScan = document.getElementById('btnScan');
+const scannerVideo = document.getElementById('scannerVideo');
+const scannerText = document.getElementById('scannerText');
+const scannerWrap = document.getElementById('scannerWrap');
+const btnExport = document.getElementById('btnExport');
+const btnImport = document.getElementById('btnImport');
+const importArea = document.getElementById('importArea');
+const btnNotify = document.getElementById('btnNotify');
+const addQuick = document.getElementById('addQuick');
+const selectedPreview = document.getElementById('selectedPreview');
+const editSel = document.getElementById('editSel');
+const delSel = document.getElementById('delSel');
+const incQty = document.getElementById('incQty');
+
+const uid = ()=> Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const save = ()=> { localStorage.setItem(LS_KEY, JSON.stringify(ITEMS)); render(); };
+const daysLeft = (iso)=> {
+  const a = new Date(iso+'T00:00:00');
+  const b = new Date(); b.setHours(0,0,0,0);
+  const diff = Math.ceil((a - b)/(1000*60*60*24));
+  return diff;
+};
+const urgencyClass = (d)=>{
+  if (d < 0) return 'red';
+  if (d <= 3) return 'red';
+  if (d <= 14) return 'yellow';
+  return 'green';
+};
+
+function render(){
+  const q = search.value.trim().toLowerCase();
+  let items = ITEMS.slice();
+  if (filterCat.value) items = items.filter(i=>i.category===filterCat.value);
+  if (q) items = items.filter(i=> (i.name+i.category+i.notes+(i.barcode||'')).toLowerCase().includes(q));
+  if (sortBy.value === 'date') items.sort((a,b)=> new Date(a.expiryISO)-new Date(b.expiryISO));
+  else if (sortBy.value === 'name') items.sort((a,b)=> a.name.localeCompare(b.name));
+  else items.sort((a,b)=> daysLeft(a.expiryISO)-daysLeft(b.expiryISO));
+  if (!items.length) { list.innerHTML = '<div class="small muted">No items match.</div>'; return; }
+  list.innerHTML = '';
+  items.forEach(it=>{
+    const d = daysLeft(it.expiryISO);
+    const pill = document.createElement('div'); pill.className='pill '+urgencyClass(d); pill.textContent = (d<0? 'Expired' : d===0? 'Today' : d+'d');
+    const left = document.createElement('div'); left.className='left';
+    const name = document.createElement('div'); name.style.fontWeight='700'; name.textContent = it.name;
+    const meta = document.createElement('div'); meta.className='mutedRow'; meta.textContent = `${it.category || '—'} · qty ${it.qty || 1}${it.barcode? ' · barcode:'+it.barcode: ''}`;
+    left.appendChild(name); left.appendChild(meta);
+    const right = document.createElement('div'); right.style.textAlign='right';
+    right.appendChild(pill);
+    const row = document.createElement('div'); row.className='item';
+    row.appendChild(left); row.appendChild(right);
+    row.onclick = ()=> selectItem(it.id);
+    list.appendChild(row);
+  });
+  // categories
+  const cats = Array.from(new Set(ITEMS.map(i=>i.category).filter(Boolean)));
+  filterCat.innerHTML = '<option value="">All categories</option>';
+  cats.forEach(c=>{ const o = document.createElement('option'); o.value=c; o.textContent=c; filterCat.appendChild(o); });
+  refreshSelectedPreview();
+}
+
+function selectItem(id){
+  selectedId = id;
+  refreshSelectedPreview();
+}
+function refreshSelectedPreview(){
+  if (!selectedId){ selectedPreview.textContent = '—'; return; }
+  const it = ITEMS.find(i=>i.id===selectedId);
+  if (!it){ selectedPreview.textContent='—'; selectedId=null; return;}
+  selectedPreview.innerHTML = `<strong>${it.name}</strong><div class="small muted">Expiry: ${it.expiryISO} · qty ${it.qty || 1}</div><div class="small">${it.notes||''}</div>`;
+}
+
+btnAdd.addEventListener('click', ()=> {
+  formCard.style.display='block';
+  iname.value=''; icat.value=''; iqty.value=1; idate.value=''; ibar.value=''; inote.value=''; selectedId = null;
+  iname.focus();
+});
+
+saveItem.addEventListener('click', ()=>{
+  const name = iname.value.trim(); if(!name) return alert('Name required');
+  const expiry = idate.value; if(!expiry) return alert('Expiry date required');
+  const data = { name, category: icat.value.trim(), qty: Number(iqty.value)||1, expiryISO: expiry, barcode: ibar.value.trim(), notes: inote.value.trim() };
+  if (selectedId){
+    const idx = ITEMS.findIndex(i=>i.id===selectedId);
+    if (idx>=0) ITEMS[idx] = {...ITEMS[idx], ...data};
+  } else {
+    ITEMS.push({ id: uid(), ...data, createdAt: (new Date()).toISOString() });
+  }
+  save();
+  formCard.style.display='none';
+});
+
+cancelItem.addEventListener('click', ()=> formCard.style.display='none');
+
+clearAll.addEventListener('click', ()=> {
+  if (!confirm('Clear all saved items? This cannot be undone.')) return;
+  ITEMS=[]; save();
+});
+
+addQuick.addEventListener('click', ()=> {
+  ITEMS.push({ id: uid(), name: 'Quick Item', category:'Grocery', qty:1, expiryISO: (()=>{ const d=new Date(); d.setDate(d.getDate()+30); return d.toISOString().slice(0,10); })(), notes:'quick', createdAt:new Date().toISOString() });
+  save();
+});
+
+btnExport.addEventListener('click', ()=> {
+  const data = JSON.stringify(ITEMS, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='expiry-buddy-backup.json'; a.click();
+  setTimeout(()=> URL.revokeObjectURL(url), 5000);
+});
+btnImport.addEventListener('click', ()=> {
+  try{
+    const json = importArea.value.trim();
+    if(!json) return alert('Paste JSON in the box below first');
+    const arr = JSON.parse(json);
+    if(!Array.isArray(arr)) throw new Error('Invalid format');
+    ITEMS = arr; save();
+    alert('Imported ' + ITEMS.length + ' items');
+  }catch(e){ alert('Import failed: '+e.message); }
+});
+
+editSel.addEventListener('click', ()=> {
+  if (!selectedId) return alert('Select an item first');
+  const it = ITEMS.find(i=>i.id===selectedId); if(!it) return;
+  formCard.style.display='block';
+  iname.value=it.name; icat.value=it.category; iqty.value=it.qty; idate.value=it.expiryISO; ibar.value=it.barcode; inote.value=it.notes;
+});
+delSel.addEventListener('click', ()=> {
+  if (!selectedId) return alert('Select an item first');
+  if (!confirm('Delete selected item?')) return;
+  ITEMS = ITEMS.filter(i=>i.id!==selectedId); selectedId=null; save();
+});
+incQty.addEventListener('click', ()=> {
+  if (!selectedId) return alert('Select an item first');
+  const it = ITEMS.find(i=>i.id===selectedId); if(!it) return;
+  it.qty = (it.qty||0)+1; save();
+});
+
+search.addEventListener('input', render);
+filterCat.addEventListener('change', render);
+sortBy.addEventListener('change', render);
+
+render();
+
+// Barcode scanning using BarcodeDetector if available
+let detector = null;
+let scanning = false;
+async function startScanner(){
+  if (!('BarcodeDetector' in window)) {
+    scannerText.textContent = 'BarcodeDetector not supported. Use manual entry.';
+    alert('Your browser does not support the BarcodeDetector API. For scanning try Chrome on Android or run via secure context.');
+    return;
+  }
+  if (scanning) { stopScanner(); return; }
+  try {
+    detector = new BarcodeDetector({formats: ['ean_13','ean_8','code_128','qr_code']});
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    scannerVideo.srcObject = stream;
+    scannerVideo.classList.remove('hidden');
+    scannerText.classList.add('hidden');
+    scanning = true;
+    btnScan.textContent = 'Stop Scan';
+    scannerVideo.play();
+    scanLoop();
+  } catch(e){
+    console.error(e);
+    alert('Camera error or permission denied.');
+  }
+}
+function stopScanner(){
+  scanning = false;
+  btnScan.textContent = '📷 Scan Barcode';
+  scannerVideo.pause();
+  const s = scannerVideo.srcObject;
+  if (s && s.getTracks) s.getTracks().forEach(t=>t.stop());
+  scannerVideo.srcObject = null;
+  scannerVideo.classList.add('hidden');
+  scannerText.classList.remove('hidden');
+  scannerText.textContent = 'Scanner idle';
+}
+async function scanLoop(){
+  if (!scanning) return;
+  try{
+    const results = await detector.detect(scannerVideo);
+    if (results && results.length){
+      const code = results[0].rawValue;
+      stopScanner();
+      ibar.value = code;
+      alert('Detected barcode: ' + code + '\nNow add the item and Save.');
+      return;
+    }
+  }catch(e){ console.error('scan error', e); }
+  requestAnimationFrame(scanLoop);
+}
+btnScan.addEventListener('click', startScanner);
+
+// Notifications
+let notificationsEnabled = false;
+btnNotify.addEventListener('click', async ()=>{
+  if (!("Notification" in window)) return alert('Notifications not supported by this browser');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return alert('Notifications permission denied');
+  notificationsEnabled = true;
+  alert('Notifications enabled. Page must remain open for reminders (use PWA or server push for background).');
+  checkReminders();
+});
+function checkReminders(){
+  if (!notificationsEnabled) return;
+  const soon = ITEMS.filter(i=> {
+    const d = daysLeft(i.expiryISO);
+    return d <= 3; // notify if <= 3 days left
+  });
+  soon.forEach(i=>{
+    const title = i.name + ' expiring soon';
+    const body = `Expiring on ${i.expiryISO} · qty ${i.qty || 1}`;
+    try { new Notification(title, {body}); } catch(e){ console.error(e); }
+  });
+  setTimeout(checkReminders, 1000*60*60);
+}
+if (Notification.permission === 'granted') { notificationsEnabled = true; checkReminders(); }
+
+// simple periodic UI update
+setInterval(render, 1000*60);
+
+</script>
+</body>
+</html>
